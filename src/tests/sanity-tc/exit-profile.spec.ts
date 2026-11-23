@@ -1,7 +1,7 @@
 import { test } from '@playwright/test';
 import { launchAndLogin } from '@utils/commonFunctions';
 
-const baseUrl = process.env.BASE_URL!;
+const baseUrl = process.env.BASE_URL?.trim();
 
 test(
   'Verify Who’s Watching Screen After Exiting Profile',
@@ -9,9 +9,11 @@ test(
     tag: ['@sanity', '@profile', '@exit-profile'],
   },
   async ({ page }) => {
-    const { loginPage } = await launchAndLogin(page, baseUrl);
+    test.skip(!baseUrl, 'BASE_URL is required for exit-profile coverage');
 
-    await test.step('Exit profile', async () => {
+    const { loginPage } = await launchAndLogin(page, baseUrl!);
+
+    await test.step('Exit the active profile', async () => {
       await loginPage.clickProfileIcon();
       await loginPage.verifyExitProfileOptionVisible();
       await loginPage.clickExitProfile();
