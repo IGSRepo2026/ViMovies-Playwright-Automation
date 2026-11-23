@@ -1,21 +1,9 @@
-import { test } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
 import { HomePage } from '@ViMovies/pageObjects/HomePage';
 
-const baseUrl = process.env.BASE_URL!;
+const baseUrl = process.env.BASE_URL?.trim();
 
-test.afterEach(async ({ page }) => {
-  await page.waitForTimeout(5000);
-});
-
-type ContentPartner = {
-  name: string;
-  tag: string;
-  clickNextArrowBeforeOpen: boolean;
-  open: (homePage: HomePage) => Promise<void>;
-  verify: (homePage: HomePage) => Promise<void>;
-};
-
-const contentPartners: ContentPartner[] = [
+const contentPartners = [
   'SonyLIV',
   'Zee5',
   'Hotstar',
@@ -38,51 +26,48 @@ const contentPartners: ContentPartner[] = [
   'Shemaroo Gujarati',
   'OTTLive',
   'ASC Digital',
-].map((name) => ({
-  name,
-  tag: `@${name.toLowerCase().replace(/\s+/g, '-')}`,
-  clickNextArrowBeforeOpen: name === 'Klikk',
+] as const;
 
-  open: (homePage: HomePage) => homePage.clickContentPartner(name),
+async function openHomePage(page: Page, homePage: HomePage): Promise<void> {
+  if (!baseUrl) {
+    throw new Error('BASE_URL is required for content partner tests');
+  }
 
-  verify: (homePage: HomePage) =>
-    homePage.verifyContentPartnerPageOpened(name),
-}));
+  await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+  await homePage.verifyHomePageLoaded();
+}
 
-for (const partner of contentPartners) {
+for (const partnerName of contentPartners) {
+  const partnerTag = `@${partnerName.toLowerCase().replace(/\s+/g, '-')}`;
+
   test(
-    `Verify Configured ${partner.name} Content Partner Opens Successfully`,
+    `Verify Configured ${partnerName} Content Partner Opens Successfully`,
     {
-      tag: ['@sanity', '@partners', partner.tag],
+      tag: ['@sanity', '@partners', partnerTag],
     },
     async ({ page }) => {
+      test.skip(!baseUrl, 'BASE_URL is required for content partner tests');
+
       const homePage = new HomePage(page);
 
-      await test.step(
-        'Launch ViMTV and verify the Home page loads',
-        async () => {
-          await page.goto(baseUrl, {
-            waitUntil: 'domcontentloaded',
-          });
-
-          await homePage.verifyHomePageLoaded();
-        },
-      );
+      await test.step('Launch ViMTV and verify the Home page loads', async () => {
+        await openHomePage(page, homePage);
+      });
 
       await test.step('Scroll to the Favourite OTTs rail', async () => {
         await homePage.scrollToClickToExploreRail();
       });
 
       await test.step(
-        `Open and verify the ${partner.name} content partner page`,
+        `Open and verify the ${partnerName} content partner page`,
         async () => {
-          if (partner.name === 'Klikk') {
+          if (partnerName === 'Klikk') {
             await homePage.clickKlikkContentPartner();
           } else {
-            await partner.open(homePage);
+            await homePage.clickContentPartner(partnerName);
           }
 
-          await partner.verify(homePage);
+          await homePage.verifyContentPartnerPageOpened(partnerName);
         },
       );
     },

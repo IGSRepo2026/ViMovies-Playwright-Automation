@@ -1,20 +1,18 @@
 import { test } from '@playwright/test';
 import { HomePage } from '@ViMovies/pageObjects/HomePage';
 
-const baseUrl = process.env.BASE_URL!;
+const baseUrl = process.env.BASE_URL?.trim();
 
 test.describe('Landing Screen Tab Menu', () => {
   let homePage: HomePage;
 
   test.beforeEach(async ({ page }) => {
+    test.skip(!baseUrl, 'BASE_URL is required for landing-screen tests');
+
     homePage = new HomePage(page);
-    await page.goto(baseUrl);
+    await page.goto(baseUrl!);
     await homePage.verifyHomePageLoaded();
   });
-
-test.afterEach(async ({ page }) => {
-    await page.waitForTimeout(5000);
-  }); 
 
   test(
     'Verify Landing Screen Tab Menu Is Visible',
@@ -23,7 +21,7 @@ test.afterEach(async ({ page }) => {
     },
     async () => {
       await homePage.verifyLandingTabMenuVisible();
-    }
+    },
   );
 
   test(
@@ -33,7 +31,7 @@ test.afterEach(async ({ page }) => {
     },
     async () => {
       await homePage.verifyExpectedLandingTabsDisplayed();
-    }
+    },
   );
 
   test(
@@ -43,7 +41,7 @@ test.afterEach(async ({ page }) => {
     },
     async () => {
       await homePage.verifyLandingTabCount();
-    }
+    },
   );
 
   test(
@@ -53,7 +51,7 @@ test.afterEach(async ({ page }) => {
     },
     async () => {
       await homePage.verifyLandingTabNamesAndOrder();
-    }
+    },
   );
 
   test(
@@ -63,24 +61,26 @@ test.afterEach(async ({ page }) => {
     },
     async () => {
       await homePage.verifyHomeTabSelectedByDefault();
-    }
+    },
   );
 
   test(
-  'Verify Switching Between Landing Screen Tabs',
-  {
-    tag: ['@sanity', '@landing', '@tabs', '@tab-switching'],
-  },
-  async () => {
-    await homePage.verifyLandingTabSwitching();
-  }
-);
+    'Verify Switching Between Landing Screen Tabs',
+    {
+      tag: ['@sanity', '@landing', '@tabs', '@tab-switching'],
+    },
+    async () => {
+      await homePage.verifyLandingTabSwitching();
+    },
+  );
 
-test('Verify Landing Screen Tab Menu', { tag: ['@sanity', '@landing', '@tabs'] }, async ({ page }) => {
-    const homePage = new HomePage(page);
-
-    await page.goto(baseUrl);
-    await homePage.verifyHomePageLoaded();
-    await homePage.verifyLandingTabMenu();
-  });
+  test(
+    'Verify Landing Screen Tab Menu',
+    {
+      tag: ['@sanity', '@landing', '@tabs'],
+    },
+    async () => {
+      await homePage.verifyLandingTabMenu();
+    },
+  );
 });
