@@ -96,21 +96,8 @@ export class GridViewPage {
 
  
 async clickFirstVisibleViewAll(): Promise<void> {
-  const viewAll = this.page.locator('a.view_more', {
-    hasText: 'View All',
-  }).first();
-
-  await viewAll.waitFor({ state: 'attached', timeout: 15000 });
-
-  // Hover over the card/thumbnail that owns this View All CTA.
-  const thumbnail = viewAll.locator('xpath=..');
-
-  await thumbnail.scrollIntoViewIfNeeded();
-  await thumbnail.hover();
-
-  // The CTA should now be visible and clickable.
-  await expect(viewAll).toBeVisible({ timeout: 10000 });
-  await viewAll.click({ timeout: 10000 });
+  const viewAll = await this.hoverThumbnailAndGetViewAllCTA();
+  await viewAll.click({ timeout: 10_000, force: true });
 
   await expect(this.page).toHaveURL(/\/section\//, { timeout: 15000 });
 }

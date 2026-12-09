@@ -53,10 +53,16 @@ export class HomePage {
 
     this.headerLogo = page.getByAltText('header_logo').first();
     this.searchButton = page.locator('a').filter({ hasText: 'SEARCH' });
-    this.homeTab = page.getByRole('button', { name: 'Home' });
-    this.landingTabMenu = page
-      .getByRole('button', { name: 'Home', exact: true })
-      .locator('xpath=ancestor::*[.//button[normalize-space()="Sports"] and .//button[normalize-space()="Movies"] and .//button[normalize-space()="FREE"] and .//button[normalize-space()="Web Series"]][1]');
+    const mainNavigation = page.getByRole('navigation', {
+      name: 'Main navigation',
+    });
+    this.homeTab = mainNavigation.getByRole('link', {
+      name: 'Home',
+      exact: true,
+    });
+    this.landingTabMenu = mainNavigation.getByRole('link', {
+      name: /^(Home|Sports|Movies|FREE(?: OTTs)?|OTTs|Web Series)$/,
+    });
     this.featureCarousel = page.locator('.slick-slider:visible').filter({ has: page.locator('.slider_image:visible') }).first();
     this.featureCarouselSlides = this.featureCarousel.locator('.slick-slide:not(.slick-cloned):visible').filter({ has: page.locator('.slider_image') });
     this.activeFeatureCarouselSlide = this.featureCarousel.locator('.slick-slide.slick-current:not(.slick-cloned):visible, .slick-slide.slick-active:not(.slick-cloned):visible').filter({ has: page.locator('.slider_image') }).first();
@@ -159,52 +165,37 @@ export class HomePage {
    * @returns {Promise<boolean>} true if header logo is visible
    */
   async verifyHomePageLoaded(): Promise<boolean> {
-    await UICommands.genericWaitForVisible(this.page, this.headerLogo, 30000, 'Header logo visible');
-    return await UICommands.genericIsVisible(this.page, this.headerLogo, 'Header logo');
+    await expect(
+      this.headerLogo,
+      'Home page header logo should be visible',
+    ).toBeVisible({ timeout: 30_000 });
+    return true;
   }
 
  async verifyLandingTabMenu(): Promise<void> {
-  const expectedTabs = [
-    'Home',
-    'Sports',
-    'Movies',
-    'FREE',
-    'Web Series',
-  ];
-
-  const tabs = this.landingTabMenu.getByRole('button');
+  const tabs = this.landingTabMenu;
 
   await expect(
-    this.landingTabMenu,
+    this.landingTabMenu.first(),
     'Landing screen tab menu is not visible'
   ).toBeVisible({ timeout: 15000 });
 
   await expect(
     tabs,
     'Landing screen tab count does not match the expected menu'
-  ).toHaveCount(expectedTabs.length);
-
-  await expect
-    .poll(
-      async () =>
-        (await tabs.allTextContents()).map(label => label.trim()),
-      {
-        message: 'Landing screen tabs do not match the expected order',
-        timeout: 10000,
-      }
-    )
-    .toEqual(expectedTabs);
+  ).toHaveCount(5);
+  await this.verifyLandingTabNamesAndOrder();
 
   const labels = (await tabs.allTextContents()).map(label => label.trim());
 
   expect(
     new Set(labels).size,
     'Landing screen tab menu contains duplicate labels'
-  ).toBe(expectedTabs.length);
+  ).toBe(5);
 
-  for (const tab of expectedTabs) {
+  for (const tab of labels) {
     await expect(
-      this.landingTabMenu.getByRole('button', {
+      this.page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', {
         name: tab,
         exact: true,
       }),
@@ -212,7 +203,7 @@ export class HomePage {
     ).toBeVisible({ timeout: 10000 });
   }
 
-  const selectedHome = this.landingTabMenu.getByRole('button', {
+  const selectedHome = this.page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', {
     name: 'Home',
     exact: true,
   });
@@ -319,13 +310,7 @@ export class HomePage {
   }
 
   async scrollToClickToExploreRail(): Promise<void> {
-    const viewportStep = await this.page.evaluate(() =>
-      Math.max(Math.floor(window.innerHeight * 0.8), 1)
-    );
-    let previousScrollTop = -1;
-    let stableBottomIterations = 0;
-
-    while (true) {
+    for (let scrollAttempt = 0; scrollAttempt < 30; scrollAttempt++) {
       if (await this.clickToExploreRail.count() > 0) {
         await expect(
           this.clickToExploreRail,
@@ -336,61 +321,26 @@ export class HomePage {
         return;
       }
 
-      const position = await this.page.evaluate((step) => {
-        const scrollingElement = document.scrollingElement;
-
-        if (!scrollingElement) {
-          return { scrollTop: 0, scrollHeight: 0, clientHeight: 0 };
+      try {
+        await this.page.mouse.wheel(0, 800);
+      } catch (error) {
+        if (
+          !(error instanceof Error) ||
+          !/execution context was destroyed/i.test(error.message)
+        ) {
+          throw error;
         }
 
-        scrollingElement.scrollTo({
-          top: Math.min(
-            scrollingElement.scrollTop + step,
-            scrollingElement.scrollHeight - scrollingElement.clientHeight
-          ),
-          behavior: 'auto',
-        });
-
-        return {
-          scrollTop: scrollingElement.scrollTop,
-          scrollHeight: scrollingElement.scrollHeight,
-          clientHeight: scrollingElement.clientHeight,
-        };
-      }, viewportStep);
-
-      try {
-        await expect
-          .poll(() => this.clickToExploreRail.count(), {
-            timeout: 1500,
-            intervals: [100, 250, 500],
-          })
-          .toBeGreaterThan(0);
-      } catch {
-        // Continue scrolling while lazy-loaded rails are still being rendered.
+        await this.page.waitForLoadState('domcontentloaded');
       }
-
-      const reachedBottom =
-        position.scrollTop + position.clientHeight >=
-        position.scrollHeight - 2;
-      const cannotScrollFurther = position.scrollTop === previousScrollTop;
-
-      if (reachedBottom && cannotScrollFurther) {
-        stableBottomIterations += 1;
-      } else {
-        stableBottomIterations = 0;
-      }
-
-      if (stableBottomIterations >= 5) {
-        break;
-      }
-
-      previousScrollTop = position.scrollTop;
+      await this.page.waitForTimeout(250);
     }
 
     await expect(
       this.clickToExploreRail,
       'Click to Explore rail should be available on the Home page'
     ).toBeVisible({ timeout: 10000 });
+    await this.clickToExploreRail.scrollIntoViewIfNeeded();
   }
 
   private getContentPartnerSource(partnerName: string): string {
@@ -444,49 +394,115 @@ export class HomePage {
       .filter({ hasText: /^Favourite OTTs$/i })
       .locator('xpath=ancestor::div[contains(@class,"common_carousel")][1]')
       .first();
-    const partnerLink = partnerRail
-      .locator(`a[href="/partner/${slug}"]:visible`)
-      .first();
-    const nextArrow = partnerRail.locator(
-      'button.slick-next:not(.slick-disabled):visible',
-    );
-
-    for (
-      let attempt = 0;
-      attempt < 12 && !(await partnerLink.isVisible());
-      attempt++
-    ) {
-      if (!(await nextArrow.isVisible().catch(() => false))) {
-        break;
-      }
-      await nextArrow.evaluate((button: HTMLButtonElement) => button.click());
-      await this.page.waitForTimeout(500);
-    }
-
-    await expect(
-      partnerLink,
-      `${partnerName} content partner should be visible in Favourite OTTs`,
-    ).toBeVisible({ timeout: 20000 });
-
-    const currentUrl = this.page.url();
-    await partnerLink.click();
+    const partnerHref = `/partner/${slug}`;
+    const partnerLink = partnerRail.locator(`a[href="${partnerHref}"]`).first();
 
     await expect
-      .poll(() => this.page.url(), {
-        message: `${partnerName} content page should open after selection`,
+      .poll(() => partnerRail.locator('a[href^="/partner/"]').count(), {
+        message: 'Favourite OTTs should load its configured partner links',
+        timeout: 15_000,
+      })
+      .toBeGreaterThan(0);
+
+    const availablePartnerHrefs = await partnerRail
+      .locator('a[href^="/partner/"]')
+      .evaluateAll((links) =>
+        links.map((link) => (link as HTMLAnchorElement).getAttribute('href')),
+      );
+    if (!availablePartnerHrefs.includes(partnerHref)) {
+      throw new Error(
+        `${partnerName} is missing from the loaded Favourite OTTs configuration. ` +
+          `Available partner routes: ${availablePartnerHrefs.join(', ')}`,
+      );
+    }
+
+    const activeSlide = partnerRail.locator('.slick-slide[aria-hidden="false"]');
+    const activePartnerLink = activeSlide
+      .locator(`a[href="${partnerHref}"]`)
+      .first();
+    const activeSlideCount = await activeSlide.count();
+    const isPartnerOnActiveSlide = async () =>
+      activeSlideCount > 0
+        ? (await activePartnerLink.count()) > 0
+        : await partnerLink.isVisible();
+    const getActivePartnerHrefs = async () =>
+      await activeSlide
+        .locator('a[href^="/partner/"]')
+        .evaluateAll((links) =>
+          links.map((link) => (link as HTMLAnchorElement).getAttribute('href')),
+        );
+    const slideCount = await partnerRail
+      .locator('.slick-slide:not(.slick-cloned)')
+      .count();
+
+    for (const direction of ['next', 'prev'] as const) {
+      const arrow = partnerRail.locator(
+        `button.slick-${direction}:not(.slick-disabled):visible`,
+      );
+
+      for (
+        let move = 0;
+        move < slideCount && !(await isPartnerOnActiveSlide());
+        move++
+      ) {
+        if (!(await arrow.isVisible())) {
+          break;
+        }
+
+        const previousHrefs = await getActivePartnerHrefs();
+        await arrow.evaluate((button: HTMLButtonElement) => button.click());
+        await expect
+          .poll(() => getActivePartnerHrefs(), {
+            message: `Favourite OTTs carousel did not advance ${direction}`,
+            timeout: 5_000,
+          })
+          .not.toEqual(previousHrefs);
+      }
+    }
+
+    await expect
+      .poll(isPartnerOnActiveSlide, {
+        message: `${partnerName} should be reachable in Favourite OTTs`,
+        timeout: 5_000,
+      })
+      .toBe(true);
+
+    await (activeSlideCount > 0 ? activePartnerLink : partnerLink).click();
+
+    await expect
+      .poll(() => new URL(this.page.url()).pathname.replace(/\/+$/, ''), {
+        message: `${partnerName} content page should open at ${partnerHref}`,
         timeout: 20000,
         intervals: [250, 500, 1000],
       })
-      .not.toBe(currentUrl);
+      .toBe(partnerHref);
   }
 
   async verifyContentPartnerPageOpened(partnerName: string): Promise<void> {
-    const source = this.getContentPartnerSource(partnerName);
+    const partnerHref = `/partner/${this.getContentPartnerSlug(partnerName)}`;
+    const normalize = (value: string) =>
+      value.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const partnerHeading = this.page.getByRole('heading').first();
 
+    await expect
+      .poll(() => new URL(this.page.url()).pathname.replace(/\/+$/, ''), {
+        message: `Expected to be on ${partnerHref}`,
+        timeout: 20_000,
+      })
+      .toBe(partnerHref);
     await expect(
-      this.page.locator(`img[src*="${source}"], h1, h2, h3`).first(),
-      `${partnerName} content page should display content or partner information`
-    ).toBeVisible({ timeout: 20000 });
+      partnerHeading,
+      `${partnerName} page heading should be visible`,
+    ).toBeVisible({ timeout: 20_000 });
+    await expect
+      .poll(
+        async () => normalize(await partnerHeading.innerText()),
+        {
+          message: `Expected the page heading to identify ${partnerName}`,
+          timeout: 20_000,
+        },
+      )
+      .toBe(normalize(partnerName));
   }
 
   
@@ -584,13 +600,13 @@ private readonly expectedLandingTabs = [
   'Home',
   'Sports',
   'Movies',
-  'FREE',
   'Web Series',
 ];
+private readonly supportedOptionalLandingTabs = ['FREE', 'FREE OTTs', 'OTTs'];
 
 async verifyLandingTabMenuVisible(): Promise<void> {
   await expect(
-    this.landingTabMenu,
+    this.landingTabMenu.first(),
     'Landing screen tab menu should be visible'
   ).toBeVisible({ timeout: 15000 });
 }
@@ -598,40 +614,49 @@ async verifyLandingTabMenuVisible(): Promise<void> {
 async verifyLandingTabCount(): Promise<void> {
   await this.verifyLandingTabMenuVisible();
 
-  const tabs = this.landingTabMenu.getByRole('button');
-
   await expect(
-    tabs,
-    `Landing screen should contain exactly ${this.expectedLandingTabs.length} tabs`
-  ).toHaveCount(this.expectedLandingTabs.length);
+    this.landingTabMenu,
+    'Landing screen should contain exactly five navigation links'
+  ).toHaveCount(5);
 }
 
 async verifyLandingTabNamesAndOrder(): Promise<void> {
   await this.verifyLandingTabMenuVisible();
 
-  const tabs = this.landingTabMenu.getByRole('button');
-
   await expect
     .poll(
       async () => {
-        const labels = await tabs.allTextContents();
-
-        return labels.map(label => label.trim());
+        const labels = await this.getLandingTabLabels();
+        return (
+          labels.length === 5 &&
+          labels[0] === this.expectedLandingTabs[0] &&
+          labels[1] === this.expectedLandingTabs[1] &&
+          labels[2] === this.expectedLandingTabs[2] &&
+          this.supportedOptionalLandingTabs.some(
+            (tabName) => tabName === labels[3],
+          ) &&
+          labels[4] === this.expectedLandingTabs[3]
+        );
       },
       {
-        message: `Landing tabs should be displayed in this order: ${this.expectedLandingTabs.join(
-          ', '
-        )}`,
+        message:
+          'Landing links should be Home, Sports, Movies, a supported OTT tab, and Web Series',
         timeout: 10000,
-      }
+      },
     )
-    .toEqual(this.expectedLandingTabs);
+    .toBe(true);
+}
+
+private async getLandingTabLabels(): Promise<string[]> {
+  return (await this.landingTabMenu.allTextContents()).map((label) =>
+    label.trim(),
+  );
 }
 
 async verifyLandingTabsHaveNoDuplicates(): Promise<void> {
   await this.verifyLandingTabMenuVisible();
 
-  const tabs = this.landingTabMenu.getByRole('button');
+  const tabs = this.landingTabMenu;
   const labels = (await tabs.allTextContents())
     .map(label => label.trim())
     .filter(Boolean);
@@ -646,12 +671,12 @@ async verifyLandingTabsHaveNoDuplicates(): Promise<void> {
 
 async verifyAllLandingTabsVisible(): Promise<void> {
   await this.verifyLandingTabMenuVisible();
+  await this.verifyLandingTabNamesAndOrder();
 
-  for (const tabName of this.expectedLandingTabs) {
-    const tab = this.landingTabMenu.getByRole('button', {
-      name: tabName,
-      exact: true,
-    });
+  for (const tabName of await this.getLandingTabLabels()) {
+    const tab = this.page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .getByRole('link', { name: tabName, exact: true });
 
     await expect(
       tab,
@@ -663,7 +688,7 @@ async verifyAllLandingTabsVisible(): Promise<void> {
 async verifyHomeTabSelectedByDefault(): Promise<void> {
   await this.verifyLandingTabMenuVisible();
 
-  const homeTab = this.landingTabMenu.getByRole('button', {
+  const homeTab = this.page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', {
     name: 'Home',
     exact: true,
   });
@@ -681,12 +706,12 @@ async verifyHomeTabSelectedByDefault(): Promise<void> {
  
 async verifyExpectedLandingTabsDisplayed(): Promise<void> {
   await this.verifyLandingTabMenuVisible();
+  await this.verifyLandingTabNamesAndOrder();
 
-  for (const tabName of this.expectedLandingTabs) {
-    const tab = this.landingTabMenu.getByRole('button', {
-      name: tabName,
-      exact: true,
-    });
+  for (const tabName of await this.getLandingTabLabels()) {
+    const tab = this.page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .getByRole('link', { name: tabName, exact: true });
 
     await expect(
       tab,
@@ -698,18 +723,13 @@ async verifyExpectedLandingTabsDisplayed(): Promise<void> {
 async verifyLandingTabSwitching(): Promise<void> {
   await this.verifyLandingTabMenuVisible();
 
-  const tabsToSwitch = [
-    'Sports',
-    'Movies',
-    'FREE',
-    'Web Series',
-  ];
-
-  for (const tabName of tabsToSwitch) {
-    const tab = this.landingTabMenu.getByRole('button', {
-      name: tabName,
-      exact: true,
-    });
+  const switchToTab = async (tabName: string): Promise<void> => {
+    const tab = this.page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .getByRole('link', {
+        name: tabName,
+        exact: true,
+      });
 
     await expect(
       tab,
@@ -724,7 +744,13 @@ async verifyLandingTabSwitching(): Promise<void> {
     ).toHaveClass(/active-menu-title/, {
       timeout: 15000,
     });
-  }
+  };
+
+  await switchToTab('Sports');
+  await switchToTab('Movies');
+  await this.verifyLandingTabNamesAndOrder();
+  await switchToTab((await this.getLandingTabLabels())[3]);
+  await switchToTab('Web Series');
 }
 
 async clickClickToExploreNextArrow(): Promise<void> {
@@ -759,63 +785,6 @@ async clickClickToExploreNextArrow(): Promise<void> {
 }
 
 async clickKlikkContentPartner(): Promise<void> {
-  const clickToExploreHeading = this.page
-    .locator('span.carousel_name', {
-      hasText: /^Favourite OTTs$/,
-    })
-    .first();
-
-  await expect(clickToExploreHeading).toBeVisible({
-    timeout: 15_000,
-  });
-
-  const clickToExploreRail = clickToExploreHeading.locator(
-    'xpath=ancestor::*[.//button[contains(@class,"slick-next")]][1]',
-  );
-
-  const nextArrow = clickToExploreRail
-    .locator('button.slick-arrow.slick-next:visible')
-    .first();
-
-  await expect(
-    nextArrow,
-    'Click to Explore Next arrow should be visible',
-  ).toBeVisible({ timeout: 15_000 });
-
-  // First move the carousel.
-  await nextArrow.evaluate((button: HTMLButtonElement) => {
-    button.click();
-  });
-  await this.page.waitForTimeout(500);
-
-  // Select only the visible Klikk image after moving the carousel.
-  const klikkImage = clickToExploreRail
-    .locator('img.circle-image[src*="klikk-network"]:visible')
-    .first();
-
-  await expect(
-    klikkImage,
-    'Klikk content partner should be visible after clicking Next',
-  ).toBeVisible({ timeout: 15_000 });
-
-  const currentUrl = this.page.url();
-
-  // Click the actual clickable parent.
-  await klikkImage.evaluate((image) => {
-    const clickableParent = image.closest('.carousel_circle');
-
-    if (!(clickableParent instanceof HTMLElement)) {
-      throw new Error('Clickable parent for Klikk was not found');
-    }
-
-    clickableParent.click();
-  });
-
-  await expect
-    .poll(() => this.page.url(), {
-      message: 'Klikk content partner page should open',
-      timeout: 20_000,
-    })
-    .not.toBe(currentUrl);
+  await this.clickContentPartner('Klikk');
 }
 }

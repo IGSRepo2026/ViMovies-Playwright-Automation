@@ -33,7 +33,7 @@ export class SearchPage {
     this.noSearchResultsMessage = page
       .getByText(/no search results found/i)
       .first();
-    this.searchIconHeader = page.getByAltText('search_icon').first();
+    this.searchIconHeader = page.locator('a').filter({ hasText: 'SEARCH' });
     this.headerLogo = page.getByAltText('header_logo').first();
     this.exploreByAppsRail = page.getByRole('heading', { name: 'Explore by Apps' });
     this.exploreByLanguageRail = page.getByRole('heading', { name: 'Explore by Language' });
@@ -41,36 +41,53 @@ export class SearchPage {
     this.mostSearchedContentRail = page.getByRole('heading', { name: 'Most Searched Content' });
     this.topFilmsSearchedRail = page.getByRole('heading', { name: 'Top Films Searched' });
     this.trendingShowsRail = page.getByRole('heading', { name: 'Trending Shows' });
-    this.searchResults = page.locator('[class*="search_results"]');
+    this.searchResults = page.locator('div[class$="_search_results"]');
     this.searchResultCards = this.searchResults.locator(
-      'div[class*="search_header"]'
+      'div[class$="_search_header"]',
     );
-    this.searchFilters = page.locator('li:visible').filter({
-      hasText: /^(All|Movies|TV Shows|Live|Videos)$/i,
+    this.searchFilters = page.locator('li').filter({
+      hasText: /^(All|Movies|TV Shows|Videos|Live)$/i,
     });
     this.filterTabs = this.searchFilters;
-    this.resultThumbnail = page.locator('[class*="search_header"] img[alt="display_image"]');
+    this.resultThumbnail = this.searchResultCards.locator(
+      'img[alt="display_image"]',
+    );
     this.partnerLogo = page.locator('.search_partner_logo');
-    this.resultTitle = page.locator('[class*="card_data"] h3');
-    this.resultMetadata = page.locator('[class*="card_data"] h5');
+    this.resultTitle = this.searchResultCards.locator(
+      'div[class$="_card_data"] h3',
+    );
+    this.resultMetadata = this.searchResultCards.locator(
+      'div[class$="_card_data"] h5',
+    );
     this.searchResultCount = page.locator('h4[class*="search_count"]');
-    this.searchResult = page.locator('[class*="search_header"]').first();
+    this.searchResult = this.searchResultCards.first();
     this.searchHistorySection = page.getByText('Search History', { exact: true }).first();
     this.searchHistoryItems = this.searchHistorySection.locator('xpath=following::ul[1]/li');
     this.clearHistoryCta = page.getByText('Clear History', { exact: true }).first();
   }
 
   async verifySearchPageLoaded(): Promise<boolean> {
-    await UICommands.genericWaitForVisible(this.page, this.searchInput, 15000, 'Search input visible');
-    return await UICommands.genericIsVisible(this.page, this.searchInput, 'Search input field');
+    await expect(
+      this.searchInput,
+      'Search page input should be visible',
+    ).toBeVisible({ timeout: 15_000 });
+    return true;
   }
 
   async isHeaderLogoVisible(): Promise<boolean> {
-    return await UICommands.genericIsVisible(this.page, this.headerLogo, 'Vi MTV Logo with top banner');
+    await expect(
+      this.headerLogo,
+      'ViMTV logo should be visible',
+    ).toBeVisible();
+    return true;
   }
 
   async isSearchInputVisible(): Promise<boolean> {
-    return await UICommands.genericIsVisible(this.page, this.searchInput, 'Search text box with placeholder');
+    await expect(
+      this.searchInput,
+      'Search input should be visible',
+    ).toBeVisible();
+    return true;
   }
 
   async focusSearchInput(): Promise<void> {
@@ -166,12 +183,14 @@ export class SearchPage {
 
   async isExploreByAppsVisible(): Promise<boolean> {
     await UICommands.genericScrollIntoView(this.page, this.exploreByAppsRail, false, 'Scroll to Explore by Apps rail');
-    return await UICommands.genericIsVisible(this.page, this.exploreByAppsRail, 'Explore by Apps rail');
+    await expect(this.exploreByAppsRail, 'Explore by Apps rail should be visible').toBeVisible();
+    return true;
   }
 
   async isExploreByLanguageVisible(): Promise<boolean> {
     await UICommands.genericScrollIntoView(this.page, this.exploreByLanguageRail, false, 'Scroll to Explore by Language rail');
-    return await UICommands.genericIsVisible(this.page, this.exploreByLanguageRail, 'Explore by Language rail');
+    await expect(this.exploreByLanguageRail, 'Explore by Language rail should be visible').toBeVisible();
+    return true;
   }
 
   async isExploreByGenresVisible(): Promise<boolean> {
@@ -318,52 +337,22 @@ export class SearchPage {
     await this.clickOnSearchResult();
   }
 
-
-    
   async getFilterOptions(): Promise<string[]> {
-  const expectedOrder = ['All', 'Movies', 'TV Shows', 'Live', 'Videos'];
+    await expect(
+      this.searchFilters.first(),
+      'Search filters should appear after entering the keyword',
+    ).toBeVisible({ timeout: 20_000 });
 
-  await expect
-    .poll(
-      async () => {
-        const visibleFilters = this.page.locator('li:visible');
-        let count = 0;
+    const filters = await this.searchFilters.allTextContents();
 
-        for (const filterName of expectedOrder) {
-          const filter = visibleFilters.filter({
-            hasText: new RegExp(`^${filterName}$`, 'i'),
-          });
+    const normalizedFilters = filters
+      .map((filter) => filter.trim())
+      .filter(Boolean);
 
-          if ((await filter.count()) > 0) {
-            count++;
-          }
-        }
+    console.log('Search filters found:', normalizedFilters);
 
-        return count;
-      },
-      {
-        message: 'All search filters did not render',
-        timeout: 20_000,
-        intervals: [250, 500, 1000],
-      },
-    )
-    .toBe(expectedOrder.length);
-
-  const visibleFilters = this.page.locator('li:visible');
-  const actualFilters: string[] = [];
-
-  for (const filterName of expectedOrder) {
-    const filter = visibleFilters.filter({
-      hasText: new RegExp(`^${filterName}$`, 'i'),
-    });
-
-    if ((await filter.count()) > 0) {
-      actualFilters.push(filterName);
-    }
+    return normalizedFilters;
   }
-
-  return actualFilters;
-}
 
   async verifySearchFiltersDisplayed(): Promise<void> {
     const expectedFilters = ['Live', 'Videos', 'TV Shows', 'Movies', 'All'];
@@ -534,26 +523,11 @@ export class SearchPage {
 
   async verifySearchCardFields(): Promise<boolean> {
     const count = await this.searchResultCards.count();
-
-    if (count === 0) {
-      console.log('No search result cards found');
-      return false;
-    }
-
+    if (count === 0) return false;
     for (let index = 0; index < count; index++) {
       const card = this.searchResultCards.nth(index);
-      const hasThumbnail =
-        (await card.locator('img[alt="display_image"]').count()) > 0;
-      const hasTitle = (await card.locator('h3').count()) > 0;
-
-      if (!hasThumbnail || !hasTitle) {
-        console.log(
-          `Card ${index + 1}: thumbnail=${hasThumbnail}, title=${hasTitle}`,
-        );
-        return false;
-      }
+      if (await card.locator('img[alt="display_image"]').count() === 0 || await card.locator('h3').count() === 0) return false;
     }
-
     return true;
   }
 
@@ -669,4 +643,10 @@ export class SearchPage {
   async clearSearchInput(): Promise<void> {
     await this.searchInput.fill('');
   }
+
+
+  
 }
+
+
+
