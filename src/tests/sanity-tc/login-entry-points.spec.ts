@@ -50,14 +50,13 @@ test.describe('Login - Different Entry Points', () => {
         await loginPage.verifyLoginFlowDisplayed();
     });
 
-    test('Verify login prompt from BingeList tab', {
+    test('Verify login prompt from Profile icon', {
         tag: ['@sanity', '@login', '@navigation']
     }, async ({ page }) => {
 
-        const homePage = new HomePage(page);
         const loginPage = new LoginPage(page);
-        await homePage.clickBingeListTab();
-        await loginPage.login();
+        await loginPage.clickProfileIcon();
+        await loginPage.verifyLoginFlowDisplayed();
     });
 
     test('Verify BingeList login toast after opening content', {

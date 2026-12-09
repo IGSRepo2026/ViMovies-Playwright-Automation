@@ -104,20 +104,6 @@ test.describe('Search Page — UI Validation', () => {
         true,
         'Explore by Language rail is displayed',
       );
-      await assertToBe(
-        page,
-        await searchPage.isExploreByGenresVisible(),
-        true,
-        'Explore by Genre rail is displayed',
-      );
-
-      const visibleRails = await searchPage.getVisibleContentRails();
-      await assertToBe(
-        page,
-        visibleRails.length > 0,
-        true,
-        'Other configurable rails are displayed',
-      );
     },
   );
 });

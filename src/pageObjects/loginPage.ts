@@ -5,6 +5,7 @@ export class LoginPage {
 
     readonly profileIcon: Locator;
     readonly exitProfileOption: Locator;
+    readonly accountSettingsEntry: Locator;
     readonly whosWatchingHeading: Locator;
     readonly profileAvatars: Locator;
     readonly mobileNumberInput: Locator;
@@ -45,6 +46,9 @@ export class LoginPage {
             'img[alt="profile_icon"]'
         );
         this.exitProfileOption = page.getByText('Exit Profile', {
+            exact: true,
+        });
+        this.accountSettingsEntry = page.getByText('Account Settings', {
             exact: true,
         });
         this.whosWatchingHeading = page.getByText(/who['’]s watching\s*\?/i);
@@ -128,7 +132,7 @@ export class LoginPage {
 
   async clickProfileIcon() {
       await expect(this.profileIcon).toBeVisible({ timeout: 15000 });
-      await this.profileIcon.click({ force: true, timeout: 10000 });
+      await this.profileIcon.click({ timeout: 10000 });
     }
 
     async verifyExitProfileOptionVisible(): Promise<void> {
@@ -305,8 +309,63 @@ export class LoginPage {
         await this.submitButton.click();
     }
 
+    private async getLoginEntryState(): Promise<
+        'login' | 'authenticated' | 'sign-in' | 'pending'
+    > {
+        if (await this.mobileNumberInput.isVisible().catch(() => false)) {
+            return 'login';
+        }
+
+        if (
+            (await this.exitProfileOption.isVisible().catch(() => false)) ||
+            (await this.accountSettingsEntry.isVisible().catch(() => false))
+        ) {
+            return 'authenticated';
+        }
+
+        if (await this.signInButton.isVisible().catch(() => false)) {
+            return 'sign-in';
+        }
+
+        return 'pending';
+    }
+
     async login() {
         await this.clickProfileIcon();
+
+        let entryState = await this.getLoginEntryState();
+        if (entryState === 'pending') {
+            try {
+                await expect.poll(() => this.getLoginEntryState(), {
+                    message: 'Profile menu should open the login or account options',
+                    timeout: 5000,
+                }).not.toBe('pending');
+            } catch (error) {
+                if (!(error instanceof Error) || error.name !== 'TimeoutError') {
+                    throw error;
+                }
+
+                await this.clickProfileIcon();
+            }
+
+            await expect.poll(() => this.getLoginEntryState(), {
+                message: 'Profile menu should expose login or authenticated account options',
+                timeout: 10000,
+            }).not.toBe('pending');
+            entryState = await this.getLoginEntryState();
+        }
+
+        if (entryState === 'authenticated') {
+            return;
+        }
+
+        if (entryState === 'sign-in') {
+            await this.clickSignInButton();
+            await expect(this.mobileNumberInput).toBeVisible({
+                timeout: 15000,
+            });
+        }
+
         await this.enterMobileNumber();
         await this.clickGetOtp();
         await this.enterOtp();
