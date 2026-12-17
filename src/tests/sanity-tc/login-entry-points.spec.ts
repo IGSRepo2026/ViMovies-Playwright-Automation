@@ -34,7 +34,7 @@ test.describe('Login - Different Entry Points', () => {
 
         const loginPage = new LoginPage(page);
         await loginPage.clickOnWatchNowButton();
-        await loginPage.clickSignInButton();
+        await loginPage.continueToLoginForm();
     });
 
     
@@ -56,7 +56,7 @@ test.describe('Login - Different Entry Points', () => {
 
         const loginPage = new LoginPage(page);
         await loginPage.clickProfileIcon();
-        await loginPage.verifyLoginFlowDisplayed();
+        await loginPage.continueToLoginForm();
     });
 
     test('Verify BingeList login toast after opening content', {

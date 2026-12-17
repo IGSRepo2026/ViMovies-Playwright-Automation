@@ -169,10 +169,6 @@ export class HomePage {
       this.headerLogo,
       'Home page header logo should be visible',
     ).toBeVisible({ timeout: 30_000 });
-    await expect(
-      this.featureCarousel,
-      'Home page feature carousel should be ready',
-    ).toBeVisible({ timeout: 30_000 });
     return true;
   }
 

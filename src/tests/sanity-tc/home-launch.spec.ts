@@ -1,4 +1,5 @@
-import { test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { test } from '../fixtures/authenticatedTest';
 import { HomePage } from '@ViMovies/pageObjects/HomePage';
 import { LoginPage } from '@ViMovies/pageObjects/loginPage';
 import { assertToBe } from '@utils/Assertions';
@@ -21,7 +22,7 @@ async function openHomePage(page: Page, homePage: HomePage): Promise<void> {
 
 test(
   'Subscribed user is redirected to Home page after launching ViMTV',
-  { tag: ['@sanity', '@navigation'] },
+  { tag: ['@sanity', '@navigation', '@logged-in'] },
   async ({ page }) => {
     test.skip(!baseUrl, 'BASE_URL is required for home-launch tests');
 

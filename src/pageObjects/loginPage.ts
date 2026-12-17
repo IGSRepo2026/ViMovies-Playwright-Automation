@@ -492,6 +492,35 @@ async loginAsNonSubscribedUser(): Promise<void> {
         await this.signInButton.click();
     }
 
+    async continueToLoginForm(): Promise<void> {
+        await expect
+            .poll(
+                async () => {
+                    if (await this.mobileNumberInput.isVisible().catch(() => false)) {
+                        return 'login-form';
+                    }
+
+                    if (await this.signInButton.isVisible().catch(() => false)) {
+                        return 'sign-in-prompt';
+                    }
+
+                    return 'pending';
+                },
+                {
+                    message: 'Login entry point should display a sign-in prompt or login form',
+                    timeout: 15000,
+                }
+            )
+            .not.toBe('pending');
+
+        if (await this.mobileNumberInput.isVisible()) {
+            return;
+        }
+
+        await this.clickSignInButton();
+        await this.verifyLoginFlowDisplayed();
+    }
+
 async clickMyBingeList() {
     await expect(this.myBingelist).toBeVisible({
         timeout: 20000,

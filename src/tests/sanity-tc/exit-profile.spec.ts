@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { test } from '../fixtures/authenticatedTest';
 import { launchAndLogin } from '@utils/commonFunctions';
 
 const baseUrl = process.env.BASE_URL?.trim();
@@ -6,7 +6,7 @@ const baseUrl = process.env.BASE_URL?.trim();
 test(
   'Verify Who’s Watching Screen After Exiting Profile',
   {
-    tag: ['@sanity', '@profile', '@exit-profile'],
+    tag: ['@sanity', '@profile', '@exit-profile', '@logged-in'],
   },
   async ({ page }) => {
     test.skip(!baseUrl, 'BASE_URL is required for exit-profile coverage');

@@ -266,107 +266,91 @@ export class ContinueWatchingPage {
     ).toHaveCount(0, { timeout });
   }
 
-  async scrollThroughHomePageToLoadAllRails(): Promise<void> {
-  const continueWatchingHeading = this.page
-    .locator('span.carousel_name')
-    .filter({ hasText: /^Continue Watching$/i });
-
-  const viewportStep = await this.page.evaluate(() =>
-    Math.max(Math.floor(window.innerHeight * 0.8), 1)
-  );
-
-  let previousScrollTop = -1;
-
-  while (true) {
-    const visibleHeadingCount = await continueWatchingHeading.evaluateAll(
-      headings =>
-        headings.filter(heading => {
-          const element = heading as HTMLElement;
-          const style = window.getComputedStyle(element);
-
-          return (
-            style.display !== 'none' &&
-            style.visibility !== 'hidden' &&
-            style.opacity !== '0' &&
-            element.getBoundingClientRect().width > 0 &&
-            element.getBoundingClientRect().height > 0
-          );
-        }).length
+  async scrollThroughHomePageToLoadAllRails(
+    afterScroll?: () => Promise<void>
+  ): Promise<void> {
+    const viewportStep = await this.page.evaluate(() =>
+      Math.max(Math.floor(window.innerHeight * 0.8), 1)
     );
 
-    expect(
-      visibleHeadingCount,
-      'Continue Watching rail should not be visible for a guest user'
-    ).toBe(0);
+    let previousScrollTop = -1;
 
-    const scrollPosition = await this.page.evaluate(step => {
-      const scrollingElement = document.scrollingElement;
+    while (true) {
+      const scrollPosition = await this.page.evaluate(step => {
+        const scrollingElement = document.scrollingElement;
 
-      if (!scrollingElement) {
+        if (!scrollingElement) {
+          return {
+            scrollTop: 0,
+            scrollHeight: 0,
+            clientHeight: 0,
+          };
+        }
+
+        const currentScrollTop = scrollingElement.scrollTop;
+        const maximumScrollTop =
+          scrollingElement.scrollHeight - scrollingElement.clientHeight;
+
+        scrollingElement.scrollTo({
+          top: Math.min(currentScrollTop + step, maximumScrollTop),
+          behavior: 'auto',
+        });
+
         return {
-          scrollTop: 0,
-          scrollHeight: 0,
-          clientHeight: 0,
+          scrollTop: scrollingElement.scrollTop,
+          scrollHeight: scrollingElement.scrollHeight,
+          clientHeight: scrollingElement.clientHeight,
         };
+      }, viewportStep);
+
+      await afterScroll?.();
+
+      const reachedBottom =
+        scrollPosition.scrollTop + scrollPosition.clientHeight >=
+        scrollPosition.scrollHeight - 2;
+
+      const cannotScrollFurther =
+        scrollPosition.scrollTop === previousScrollTop;
+
+      if (reachedBottom || cannotScrollFurther) {
+        break;
       }
 
-      const currentScrollTop = scrollingElement.scrollTop;
-      const maximumScrollTop =
-        scrollingElement.scrollHeight - scrollingElement.clientHeight;
-
-      scrollingElement.scrollTo({
-        top: Math.min(currentScrollTop + step, maximumScrollTop),
-        behavior: 'auto',
-      });
-
-      return {
-        scrollTop: scrollingElement.scrollTop,
-        scrollHeight: scrollingElement.scrollHeight,
-        clientHeight: scrollingElement.clientHeight,
-      };
-    }, viewportStep);
-
-    const reachedBottom =
-      scrollPosition.scrollTop + scrollPosition.clientHeight >=
-      scrollPosition.scrollHeight - 2;
-
-    const cannotScrollFurther =
-      scrollPosition.scrollTop === previousScrollTop;
-
-    if (reachedBottom || cannotScrollFurther) {
-      break;
+      previousScrollTop = scrollPosition.scrollTop;
     }
-
-    previousScrollTop = scrollPosition.scrollTop;
   }
-
-  // Final validation after every lazy-loaded rail has rendered.
-  const visibleHeadingCount = await continueWatchingHeading.evaluateAll(
-    headings =>
-      headings.filter(heading => {
-        const element = heading as HTMLElement;
-        const style = window.getComputedStyle(element);
-
-        return (
-          style.display !== 'none' &&
-          style.visibility !== 'hidden' &&
-          style.opacity !== '0' &&
-          element.getBoundingClientRect().width > 0 &&
-          element.getBoundingClientRect().height > 0
-        );
-      }).length
-  );
-
-  expect(
-    visibleHeadingCount,
-    'Continue Watching rail should not be visible anywhere on the home page for a guest user'
-  ).toBe(0);
-}
 
   async verifyContinueWatchingRailAbsentWhileScrolling(): Promise<void> {
     const continueWatchingHeading = this.page
       .locator('span.carousel_name')
       .filter({ hasText: /^Continue Watching$/i });
+
+    const assertRailNotVisible = async (): Promise<void> => {
+      const visibleHeadingCount = await continueWatchingHeading.evaluateAll(
+        headings =>
+          headings.filter(heading => {
+            const element = heading as HTMLElement;
+            const style = window.getComputedStyle(element);
+
+            return (
+              style.display !== 'none' &&
+              style.visibility !== 'hidden' &&
+              style.opacity !== '0' &&
+              element.getBoundingClientRect().width > 0 &&
+              element.getBoundingClientRect().height > 0
+            );
+          }).length
+      );
+
+      expect(
+        visibleHeadingCount,
+        'Continue Watching rail should not be visible for a guest user'
+      ).toBe(0);
+    };
+
+    await assertRailNotVisible();
+    await this.scrollThroughHomePageToLoadAllRails(assertRailNotVisible);
+    await assertRailNotVisible();
 
     const assertRailAbsent = async (): Promise<void> => {
       await expect
@@ -379,8 +363,6 @@ export class ContinueWatchingPage {
         .toBe(0);
     };
 
-    await assertRailAbsent();
-    await this.scrollThroughHomePageToLoadAllRails();
     await assertRailAbsent();
     await expect(
       continueWatchingHeading,
@@ -407,6 +389,10 @@ export class ContinueWatchingPage {
       .first();
 
     if (await rail.count() === 0) {
+      await expect(
+        this.railHeading,
+        `Completed content "${completedTitle}" must not remain in Continue Watching`
+      ).toHaveCount(0);
       return;
     }
 
