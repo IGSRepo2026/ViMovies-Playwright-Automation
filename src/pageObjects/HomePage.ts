@@ -52,7 +52,7 @@ export class HomePage {
     this.page = page;
 
     this.headerLogo = page.getByAltText('header_logo').first();
-    this.searchButton = page.locator('a').filter({ hasText: 'SEARCH' });
+    this.searchButton = page.locator('a[href="/search"]').first();
     const mainNavigation = page.getByRole('navigation', {
       name: 'Main navigation',
     });
@@ -168,6 +168,10 @@ export class HomePage {
     await expect(
       this.headerLogo,
       'Home page header logo should be visible',
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(
+      this.featureCarousel,
+      'Home page feature carousel should be ready',
     ).toBeVisible({ timeout: 30_000 });
     return true;
   }
@@ -310,7 +314,7 @@ export class HomePage {
   }
 
   async scrollToClickToExploreRail(): Promise<void> {
-    for (let scrollAttempt = 0; scrollAttempt < 30; scrollAttempt++) {
+    for (let scrollAttempt = 0; scrollAttempt < 60; scrollAttempt++) {
       if (await this.clickToExploreRail.count() > 0) {
         await expect(
           this.clickToExploreRail,
@@ -526,6 +530,7 @@ export class HomePage {
    */
   async clickSearchIcon(): Promise<void> {
     await UICommands.genericClick(this.page, this.searchButton, false, 'Click Search icon');
+    await expect(this.page).toHaveURL(/\/search/i, { timeout: 15_000 });
   }
 
   async clickSubscribeIcon(): Promise<void> {

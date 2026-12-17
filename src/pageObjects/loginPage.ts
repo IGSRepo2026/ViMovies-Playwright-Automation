@@ -1,4 +1,7 @@
 import { expect, Locator, Page } from '@playwright/test';
+import { getAuthStorageStatePath } from '@utils/playwrightAuthState';
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
 
 export class LoginPage {
     readonly page: Page;
@@ -61,9 +64,9 @@ export class LoginPage {
         this.otpInputs = page.getByRole('textbox', {
             name: /Please enter OTP character \d+/,
         });
-        this.otpRequestLimitMessage = page.getByText(
-            /OTP Request limit exceeded/i
-        );
+        this.otpRequestLimitMessage = page
+            .getByText(/OTP Request limit exceeded/i)
+            .filter({ visible: true });
         this.submitButton = page.getByRole('button', { name: 'Submit' });
 
         // Navigation
@@ -222,15 +225,15 @@ export class LoginPage {
             name: /^(Verify Number|Almost Done!)$/i,
         });
         const getLoginStep = async () => {
+            if (await this.otpRequestLimitMessage.first().isVisible().catch(() => false)) {
+                return 'rate-limited';
+            }
             if (
                 (await otpInput.isVisible().catch(() => false)) ||
                 (await otpPrompt.isVisible().catch(() => false)) ||
                 (await otpHeading.isVisible().catch(() => false))
             ) {
                 return 'enter-otp';
-            }
-            if (await this.otpRequestLimitMessage.first().isVisible()) {
-                return 'rate-limited';
             }
             if (await this.getOtpButton.isVisible()) {
                 return 'request-otp';
@@ -278,7 +281,7 @@ export class LoginPage {
             await expect
                 .poll(getLoginStep, {
                     message: 'OTP request should open OTP entry or report a request limit',
-                    timeout: 15000,
+                    timeout: 30000,
                     intervals: [250, 500, 1000],
                 })
                 .toMatch(/^(enter-otp|rate-limited)$/);
@@ -356,6 +359,7 @@ export class LoginPage {
         }
 
         if (entryState === 'authenticated') {
+            await this.page.keyboard.press('Escape');
             return;
         }
 
@@ -371,6 +375,9 @@ export class LoginPage {
         await this.enterOtp();
         await this.clickOnSubmitButton();
         await this.handleDeviceLimitIfDisplayed();
+        const authStatePath = getAuthStorageStatePath();
+        await mkdir(path.dirname(authStatePath), { recursive: true });
+        await this.page.context().storageState({ path: authStatePath });
     }
 
      async Sublogin() {

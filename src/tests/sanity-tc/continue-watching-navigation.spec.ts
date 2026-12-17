@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures/authenticatedTest';
 import { ContinueWatchingPage } from '@ViMovies/pageObjects/ContinueWatchingPage';
 import { DetailPage } from '@ViMovies/pageObjects/DetailPage';
 import { HomePage } from '@ViMovies/pageObjects/HomePage';

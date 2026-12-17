@@ -211,6 +211,7 @@ export class SearchPage {
 
   async clickSearchIcon(): Promise<void> {
     await UICommands.genericClick(this.page, this.searchIconHeader, false, 'Click Search icon');
+    await expect(this.page).toHaveURL(/\/search/i, { timeout: 15_000 });
   }
 
   async enterSearchText(text: string): Promise<void> {
@@ -326,8 +327,11 @@ export class SearchPage {
   }
 
   async clickOnSearchResult(): Promise<void> {
-    await expect(this.searchResult).toBeVisible({ timeout: 10000 });
-    await this.searchResult.click();
+    const resultImage = this.searchResult.locator('img[alt="display_image"]').first();
+    const previousUrl = this.page.url();
+    await expect(resultImage).toBeVisible({ timeout: 15_000 });
+    await resultImage.click();
+    await expect(this.page).not.toHaveURL(previousUrl, { timeout: 15_000 });
   }
 
   async searchAndOpenContent(content: string): Promise<void> {

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '../fixtures/authenticatedTest';
+import type { Page } from '@playwright/test';
 import { BingeListPage } from '@ViMovies/pageObjects/MyBingelistPage';
 import { DetailPage } from '@ViMovies/pageObjects/DetailPage';
 import { HomePage } from '@ViMovies/pageObjects/HomePage';

@@ -8,6 +8,8 @@ dotenv.config({ path: path.join(projectRoot, '.env') });
 
 export default defineConfig({
   testDir: './src/tests',
+  globalSetup: './src/tests/global-setup.ts',
+  globalTeardown: './src/tests/global-teardown.ts',
   timeout: 120000,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
